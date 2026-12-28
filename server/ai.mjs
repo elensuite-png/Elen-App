@@ -382,7 +382,7 @@ function buildUserPrompt(def, action, payload, config) {
 function providerFailure(status, detail) {
   const log = `[elen-docs][ai] fournisseur HTTP ${status}${detail ? ` : ${detail}` : ''}`;
   console.error(log);
-  if (status === 429) return httpError(503, 'AI_BUSY', 'Le service IA limite temporairement les requêtes. Réessayez dans un instant.');
+  if ([429, 502, 503, 504].includes(status)) return httpError(503, 'AI_BUSY', 'Le fournisseur IA est temporairement surchargé ou indisponible. Réessayez dans un instant.');
   if (status === 401 || status === 403) return httpError(502, 'AI_PROVIDER_ERROR', "Le service IA a refusé la requête (configuration serveur à vérifier).");
   return httpError(502, 'AI_PROVIDER_ERROR', 'Le service IA a renvoyé une erreur. Aucune modification n’a été appliquée.');
 }
@@ -416,7 +416,13 @@ async function callProvider(config, { system, user, maxTokens }) {
         max_tokens: maxTokens
       };
     }
-    const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal });
+    let response;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal });
+      if (response.ok || ![429, 502, 503, 504].includes(response.status) || attempt === 2) break;
+      // Les erreurs de surcharge des fournisseurs sont souvent temporaires.
+      await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+    }
     if (!response.ok) {
       let detail = '';
       try { detail = (await response.text()).slice(0, 300); } catch { /* ignore */ }
