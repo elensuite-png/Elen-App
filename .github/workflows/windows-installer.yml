@@ -1,0 +1,43 @@
+name: Build Elen Docs for Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Windows installer and publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_API_BASE: https://elen-app.onrender.com
+        with:
+          tagName: elen-docs-build-${{ github.run_number }}
+          releaseName: Elen Docs — installation Windows (${{ github.run_number }})
+          releaseBody: |
+            Installateur Windows de Elen Docs.
+            Téléchargez le fichier .exe et ouvrez-le pour installer l'application.
+          releaseDraft: false
+          prerelease: false
+          args: --bundles nsis
