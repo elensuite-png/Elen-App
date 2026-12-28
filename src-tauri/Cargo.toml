@@ -1,0 +1,33 @@
+[package]
+name = "elen-docs"
+version = "0.1.0"
+description = "Elen Docs — traitement de texte de la suite Elen"
+authors = ["Elen"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "elen_docs_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+keyring = "3"
+
+# Gestionnaire d'identifiants Windows (Credential Manager) pour le jeton de session.
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

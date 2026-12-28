@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#faf6f0" />
+    <meta name="description" content="Elen Docs — écrire simplement, partout. Traitement de texte en ligne et application Windows." />
+    <title>Elen Docs</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/satoshi-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/satoshi-500.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/satoshi-700.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // Applique le thème mémorisé avant le premier rendu (évite tout éclair clair/sombre).
+      try {
+        var savedTheme = localStorage.getItem('elen-theme');
+        if (savedTheme === 'dark' || savedTheme === 'light') document.documentElement.dataset.theme = savedTheme;
+        else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';
+      } catch (error) { /* stockage indisponible */ }
+    </script>
+  </head>
+  <body>
+    <div id="app" class="app-shell"></div>
+    <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+    <div id="modal-root"></div>
+    <noscript>Elen Docs a besoin de JavaScript pour fonctionner.</noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
