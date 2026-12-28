@@ -12,14 +12,18 @@ const toInt = (value, fallback, min, max) => {
 
 export const AI_PROVIDERS = ['openai', 'anthropic'];
 
+const DESKTOP_ORIGINS = [
+  'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost'
+];
+
 const DEV_ORIGINS = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
-  'tauri://localhost',
-  'http://tauri.localhost',
-  'https://tauri.localhost'
+  ...DESKTOP_ORIGINS
 ];
 
 export function loadConfig(env = process.env) {
@@ -50,7 +54,7 @@ export function loadConfig(env = process.env) {
     cookieSecure: env.COOKIE_SECURE === '1' || isProd,
     sessionDays: 30,
     trustProxy: env.TRUST_PROXY === '1',
-    allowedOrigins: allowed.length ? allowed : DEV_ORIGINS,
+    allowedOrigins: [...new Set([...(allowed.length ? allowed : DEV_ORIGINS), ...DESKTOP_ORIGINS])],
     ai: {
       provider,
       apiKey,
