@@ -228,8 +228,7 @@ export function initAiPanel({ container, editor, handlers = {} }) {
   const resultEl = el('div', { hidden: true });
   const hint = el('p', { class: 'ai-hint', text: 'Les propositions sont générées par un modèle de langage : relisez-les avant de les accepter. Aucune clé API n’est exposée dans l’application ; seules les portions de texte nécessaires sont envoyées.' });
   const providerNote = el('p', { class: 'ai-provider-note' });
-  const helper = el('div', { class: 'ai-helper' }, el('div', { class: 'ai-helper-art', html: zestArt() }), el('div', { class: 'ai-helper-text' }, el('strong', { text: 'Aide à la rédaction' }), el('span', { text: 'Je peux reformuler, résumer ou structurer votre texte. Vous relisez et validez chaque proposition.' })));
-  const scroll = el('div', { class: 'ai-scroll' }, helper, actionSelect, scopeWrap, contextInfo, fieldsWrap, confirmWrap, runBtn, notice, statusEl, resultEl, hint, providerNote);
+  const scroll = el('div', { class: 'ai-scroll' }, actionSelect, scopeWrap, contextInfo, fieldsWrap, confirmWrap, runBtn, notice, statusEl, resultEl, hint, providerNote);
 
   clear(container);
   container.appendChild(head);
