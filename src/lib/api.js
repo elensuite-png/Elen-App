@@ -83,5 +83,5 @@ export const api = {
   listVersions: (id) => apiFetch(`/documents/${id}/versions`),
   getVersion: (id, version) => apiFetch(`/documents/${id}/versions/${version}`),
   aiActions: () => apiFetch('/ai/actions'),
-  aiRun: (payload) => apiFetch('/ai/run', { method: 'POST', body: payload, timeout: 95000 })
+  aiRun: (payload) => apiFetch('/ai/run', { method: 'POST', body: payload, timeout: 120000 })
 };
