@@ -10,7 +10,7 @@ import { api, ApiError } from './lib/api.js';
 import { localDb } from './lib/db.js';
 import { isDesktop } from './lib/desktop.js';
 import {
-  session, initSession, establishSession, clearStoredSession, forgetProfile, pruneOtherUsers, initialsOf
+  session, initSession, establishSession, enterGuestSession, clearStoredSession, forgetProfile, pruneOtherUsers, initialsOf
 } from './lib/session.js';
 import { createEditorView, DEFAULT_SETTINGS, normalizeSettingsClient } from './editor/editor.js';
 import { importDocxBytes, importTxtBytes, pickFile } from './lib/exim.js';
@@ -209,7 +209,26 @@ function renderAuth({ notice = '', offline = false } = {}) {
   );
   const formError = el('p', { class: 'form-error', id: 'auth-error', role: 'alert', hidden: true });
   const submit = el('button', { class: 'btn btn-primary btn-block', id: 'auth-submit', type: 'submit', text: 'Se connecter' });
-  const form = el('form', { id: 'auth-form', role: 'tabpanel', novalidate: '' }, noticeEl, nameField, emailField, passwordField, formError, submit);
+  const guestButton = el('button', { class: 'btn btn-block', id: 'auth-guest', type: 'button', text: 'Continuer sans compte' });
+  guestButton.addEventListener('click', async () => {
+    guestButton.disabled = true;
+    guestButton.textContent = 'Ouverture de votre espace…';
+    try {
+      const user = await enterGuestSession();
+      state.user = user;
+      state.offline = true;
+      state.unauthorizedHandled = false;
+      await loadLocalDocs();
+      renderDocs();
+      toast('Espace invité activé. Vos documents resteront sur cet appareil.', 'info', 4200);
+    } catch (error) {
+      guestButton.disabled = false;
+      guestButton.textContent = 'Continuer sans compte';
+      formError.textContent = error?.message || 'Impossible d’ouvrir le mode invité.';
+      formError.hidden = false;
+    }
+  });
+  const form = el('form', { id: 'auth-form', role: 'tabpanel', novalidate: '' }, noticeEl, nameField, emailField, passwordField, formError, submit, guestButton);
 
   const nameInput = nameField.querySelector('input');
   const emailInput = emailField.querySelector('input');
@@ -324,8 +343,8 @@ function renderDocs() {
 
   const newBtn = el('button', { class: 'btn btn-primary', type: 'button', id: 'docs-new', html: `${icon('plus')}<span>Nouveau document</span>`, onclick: () => createNewDocument() });
   const importBtn = el('button', { class: 'btn', type: 'button', id: 'docs-import', html: `${icon('upload')}<span>Importer</span>`, onclick: () => importFlow() });
-  const logoutBtn = el('button', { class: 'icon-btn', type: 'button', id: 'docs-logout', title: 'Se déconnecter', 'aria-label': 'Se déconnecter', html: icon('logout'), onclick: () => logoutFlow() });
-  const userChip = el('span', { class: 'user-chip', title: state.user?.email || state.user?.name || '' },
+  const logoutBtn = el('button', { class: 'icon-btn', type: 'button', id: 'docs-logout', title: state.user?.guest ? 'Quitter le mode invité' : 'Se déconnecter', 'aria-label': state.user?.guest ? 'Quitter le mode invité' : 'Se déconnecter', html: icon('logout'), onclick: () => logoutFlow() });
+  const userChip = el('span', { class: 'user-chip', title: state.user?.guest ? 'Espace local sans compte' : (state.user?.email || state.user?.name || '') },
     el('span', { class: 'user-avatar', text: initialsOf(state.user?.name) }),
     el('span', { class: 'user-name', text: state.user?.name || '' })
   );
@@ -341,7 +360,7 @@ function renderDocs() {
     el('div', { class: 'docs-tools' }, searchWrap, syncAllBtn, countEl),
     grid,
     el('div', { class: 'docs-footnote' },
-      el('p', { text: 'Vos documents sont privés : chaque compte n’accède qu’à ses propres documents, et cette autorisation est contrôlée par le serveur.' }),
+      el('p', { text: state.user?.guest ? 'Mode invité : vos documents sont conservés localement sur cet appareil. Ils ne sont pas envoyés au serveur.' : 'Vos documents sont privés : chaque compte n’accède qu’à ses propres documents, et cette autorisation est contrôlée par le serveur.' }),
       el('p', { text: 'Chaque modification est d’abord enregistrée sur cet appareil, puis synchronisée automatiquement. Hors ligne, vous continuez à écrire : l’envoi reprend au retour de la connexion.' })
     )
   );
@@ -359,13 +378,17 @@ function updateDocsChrome() {
   if (!ui) return;
   const offline = !navigator.onLine || state.offline;
   ui.banner.hidden = !offline;
-  ui.bannerText.textContent = offline
-    ? (navigator.onLine ? 'Serveur injoignable pour le moment — vos documents restent disponibles sur cet appareil.' : 'Vous êtes hors ligne — vos documents restent disponibles sur cet appareil. Les modifications seront synchronisées au retour de la connexion.')
-    : '';
+  ui.bannerText.textContent = state.user?.guest
+    ? 'Mode invité : aucun compte requis. Vos documents sont enregistrés uniquement sur cet appareil et ne sont pas synchronisés.'
+    : offline
+      ? (navigator.onLine ? 'Serveur injoignable pour le moment — vos documents restent disponibles sur cet appareil.' : 'Vous êtes hors ligne — vos documents restent disponibles sur cet appareil. Les modifications seront synchronisées au retour de la connexion.')
+      : '';
   ui.greeting.textContent = ui.firstName ? `Bonjour ${ui.firstName}` : 'Vos documents';
-  ui.subtitle.textContent = offline
-    ? 'Mode hors ligne : consultez et modifiez vos documents, tout sera synchronisé dès que possible.'
-    : 'Rédigez, mettez en page et exportez. Tout est enregistré sur cet appareil puis synchronisé avec votre compte.';
+  ui.subtitle.textContent = state.user?.guest
+    ? 'Espace invité : rédigez, mettez en page et exportez sans créer de compte. Vos documents restent sur cet appareil.'
+    : offline
+      ? 'Mode hors ligne : consultez et modifiez vos documents, tout sera synchronisé dès que possible.'
+      : 'Rédigez, mettez en page et exportez. Tout est enregistré sur cet appareil puis synchronisé avec votre compte.';
   if (ui.userChip) ui.userChip.title = state.user?.email || state.user?.name || '';
 }
 
@@ -385,8 +408,8 @@ function renderDocsList() {
     ? all.filter((doc) => `${doc.title || ''}\n${doc.excerpt || ''}`.toLowerCase().includes(query))
     : all;
   const pending = pendingDocsForUser();
-  ui.syncAllBtn.hidden = pending.length === 0;
-  ui.syncAllBtn.disabled = !navigator.onLine;
+  ui.syncAllBtn.hidden = state.user?.guest || pending.length === 0;
+  ui.syncAllBtn.disabled = !navigator.onLine || Boolean(state.user?.guest);
   ui.syncAllBtn.innerHTML = `${icon('refresh')}<span>Synchroniser (${pending.length})</span>`;
   ui.syncAllBtn.title = navigator.onLine ? 'Envoyer maintenant les modifications en attente' : 'Hors ligne : la synchronisation reprendra automatiquement';
   ui.countEl.textContent = query
@@ -503,7 +526,7 @@ async function adoptServerDoc(serverDoc) {
 
 /** Recharge le cache local puis réconcilie avec le serveur sans jamais écraser une copie locale sale. */
 async function refreshDocs() {
-  if (!state.user) return;
+  if (!state.user || state.user.guest) return;
   const token = ++state.refreshToken;
   let serverDocs;
   try {
@@ -742,6 +765,7 @@ async function runSync(id, doc) {
 }
 
 function syncDoc(id) {
+  if (state.user?.guest) return Promise.resolve({ ok: false, reason: 'guest-local-only' });
   const doc = state.docs.get(id);
   if (!doc || !state.user || doc.userId !== state.user.id) return Promise.resolve({ ok: false, reason: 'missing' });
   if (doc.conflict) { updateEditorSyncUi(doc); return Promise.resolve({ ok: false, reason: 'conflict' }); }
@@ -1291,7 +1315,7 @@ function onOffline() {
 }
 
 function onOnline() {
-  if (!state.user) return;
+  if (!state.user || state.user.guest) return;
   toast('Connexion rétablie : synchronisation des documents…', 'info', 2600);
   state.offline = false;
   if (state.view === 'docs') {
@@ -1335,7 +1359,12 @@ async function boot() {
   const result = await initSession();
   if (result.user) {
     state.user = result.user;
-    if (result.offlineMode) {
+    if (result.guestMode || result.user.guest) {
+      state.offline = true;
+      await loadLocalDocs();
+      renderDocs();
+      toast('Votre espace invité est prêt. Les documents restent sur cet appareil.', 'info', 4200);
+    } else if (result.offlineMode) {
       state.offline = true;
       await loadLocalDocs();
       renderDocs();
