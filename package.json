@@ -4,21 +4,20 @@
   "private": true,
   "type": "module",
   "description": "Elen Docs — traitement de texte en ligne et application Windows (Tauri) de la suite Elen.",
-  "engines": {
-    "node": ">=20.19"
-  },
+  "engines": { "node": ">=20.19" },
   "scripts": {
     "dev": "concurrently -k -n api,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
     "dev:server": "node --env-file=.env server/index.mjs",
     "dev:web": "vite",
     "build": "vite build",
-    "start": "node server/index.mjs",
+    "start": "node --env-file=.env server/index.mjs",
     "test": "node --test",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },
   "dependencies": {
+    "@neondatabase/serverless": "1.2.2",
     "@tauri-apps/api": "^2.13.0",
     "@tiptap/core": "2.27.3",
     "@tiptap/extension-color": "2.27.3",

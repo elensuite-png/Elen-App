@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadConfig, isAllowedOrigin } from './config.mjs';
-import { JsonStore } from './store.mjs';
+import { JsonStore, NeonStore } from './store.mjs';
 import { HttpError, httpError } from './http.mjs';
 import { createAuth } from './auth.mjs';
 import { createDocumentsRouter } from './documents.mjs';
@@ -17,7 +17,7 @@ import { createAiRouter } from './ai.mjs';
 
 export async function createApp(env = process.env) {
   const config = loadConfig(env);
-  const store = new JsonStore(config.dataDir);
+  const store = config.databaseUrl ? new NeonStore(config.databaseUrl) : new JsonStore(config.dataDir);
   await store.init();
   const auth = createAuth({ store, config });
 
@@ -33,16 +33,13 @@ export async function createApp(env = process.env) {
     next();
   });
 
-  // CORS limité aux origines configurées (Vite en développement, Tauri, domaine public).
   app.use('/api', (req, res, next) => {
     const origin = req.headers.origin;
     if (!origin) return next();
     let sameOrigin = false;
-    try {
-      sameOrigin = new URL(origin).host === req.headers.host;
-    } catch { /* origine invalide */ }
-    const allowed = sameOrigin || isAllowedOrigin(config, origin);
-    if (!allowed) return next(httpError(403, 'FORBIDDEN', 'Origine non autorisée.'));
+    try { sameOrigin = new URL(origin).host === req.headers.host; }
+    catch { /* origine invalide */ }
+    if (!sameOrigin && !isAllowedOrigin(config, origin)) return next(httpError(403, 'FORBIDDEN', 'Origine non autorisée.'));
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -53,17 +50,15 @@ export async function createApp(env = process.env) {
   });
 
   app.use('/api', express.json({ limit: '10mb' }));
-
   app.get('/api/health', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, service: 'elen-docs', aiConfigured: config.ai.configured });
+    res.json({ ok: true, service: 'elen-docs', aiConfigured: config.ai.configured, database: config.databaseUrl ? 'neon' : 'local-json' });
   });
   app.use('/api/auth', auth.router);
   app.use('/api/documents', createDocumentsRouter({ store, auth }));
   app.use('/api/ai', createAiRouter({ config, auth }));
   app.use('/api', (req, res, next) => next(httpError(404, 'NOT_FOUND', 'Ressource introuvable.')));
 
-  // Interface compilée (npm run build). En développement, Vite sert l'interface.
   const indexFile = join(config.distDir, 'index.html');
   if (existsSync(indexFile)) {
     app.use(express.static(config.distDir, {
@@ -86,8 +81,6 @@ export async function createApp(env = process.env) {
   }
   app.use((req, res, next) => next(httpError(404, 'NOT_FOUND', 'Page introuvable.')));
 
-  // Gestionnaire d'erreurs unique : aucune trace interne renvoyée au client.
-  // eslint-disable-next-line no-unused-vars
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     res.setHeader('Cache-Control', 'no-store');
@@ -95,12 +88,8 @@ export async function createApp(env = process.env) {
       for (const [key, value] of Object.entries(error.headers || {})) res.setHeader(key, value);
       return res.status(error.status).json({ ok: false, code: error.code, message: error.message, ...error.details });
     }
-    if (error?.type === 'entity.too.large') {
-      return res.status(413).json({ ok: false, code: 'PAYLOAD_TOO_LARGE', message: 'Requête trop volumineuse.' });
-    }
-    if (error instanceof SyntaxError && 'body' in error) {
-      return res.status(400).json({ ok: false, code: 'INVALID_JSON', message: 'Corps de requête JSON invalide.' });
-    }
+    if (error?.type === 'entity.too.large') return res.status(413).json({ ok: false, code: 'PAYLOAD_TOO_LARGE', message: 'Requête trop volumineuse.' });
+    if (error instanceof SyntaxError && 'body' in error) return res.status(400).json({ ok: false, code: 'INVALID_JSON', message: 'Corps de requête JSON invalide.' });
     console.error('[elen-docs] erreur interne :', error?.message || error);
     return res.status(500).json({ ok: false, code: 'INTERNAL_ERROR', message: 'Erreur interne du serveur.' });
   });
@@ -115,7 +104,7 @@ if (isMain) {
     const address = server.address();
     const port = typeof address === 'object' && address ? address.port : config.port;
     console.log(`[elen-docs] API prête sur http://${config.host}:${port}`);
-    console.log(`[elen-docs] Données : ${config.dataDir}`);
+    console.log(`[elen-docs] Stockage : ${config.databaseUrl ? 'Neon PostgreSQL' : config.dataDir}`);
     console.log(`[elen-docs] IA : ${config.ai.configured ? `${config.ai.provider} / ${config.ai.model}` : `non configurée (${config.ai.reason})`}`);
   });
   const shutdown = () => server.close(() => process.exit(0));
