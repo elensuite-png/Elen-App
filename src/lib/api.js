@@ -3,7 +3,7 @@
    - application Windows : jeton Bearer conservé dans le stockage sécurisé natif. */
 import { isDesktop } from './desktop.js';
 
-const API_BASE = String(import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '');
+const API_BASE = String(import.meta.env.VITE_API_BASE || (isDesktop ? 'https://elen-app.onrender.com' : '')).replace(/\/+$/, '');
 let desktopToken = null;
 
 export class ApiError extends Error {
