@@ -66,7 +66,7 @@ export function loadConfig(env = process.env) {
       dailyLimit: toInt(env.AI_DAILY_LIMIT, 40, 1, 1000),
       maxOutputTokens: toInt(env.AI_MAX_OUTPUT_TOKENS, 1400, 128, 8000),
       maxContextChars: toInt(env.AI_MAX_CONTEXT_CHARS, 24000, 1000, 200000),
-      timeoutMs: toInt(env.AI_TIMEOUT_MS, 45000, 1000, 120000),
+      timeoutMs: toInt(env.AI_TIMEOUT_MS, 85000, 1000, 90000),
       temperature: 0.3
     }
   };
