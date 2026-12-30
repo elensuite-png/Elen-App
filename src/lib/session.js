@@ -16,6 +16,12 @@ export const session = {
 };
 
 export async function initSession() {
+  const savedProfile = await localDb.getMeta('profile').catch(() => null);
+  if (savedProfile?.guest && savedProfile.id) {
+    session.user = { id: savedProfile.id, name: savedProfile.name || 'Invité', guest: true };
+    session.offlineMode = true;
+    return { user: session.user, offlineMode: true, guestMode: true };
+  }
   if (isDesktop) {
     try {
       const token = await secretGet(TOKEN_KEY);
@@ -50,7 +56,16 @@ export async function initSession() {
 }
 
 async function cacheProfile(user) {
-  await localDb.setMeta('profile', { id: user.id, name: user.name || '' });
+  await localDb.setMeta('profile', { id: user.id, name: user.name || '', guest: Boolean(user.guest) });
+}
+
+/** Démarre un espace invité local, sans compte, serveur ni synchronisation. */
+export async function enterGuestSession() {
+  const user = { id: `guest-${crypto.randomUUID()}`, name: 'Invité', guest: true };
+  session.user = user;
+  session.offlineMode = true;
+  await cacheProfile(user);
+  return user;
 }
 
 async function saveDesktopToken(data) {
