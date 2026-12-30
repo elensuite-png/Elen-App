@@ -361,7 +361,7 @@ function renderDocs() {
     grid,
     el('div', { class: 'docs-footnote' },
       el('p', { text: state.user?.guest ? 'Mode invité : vos documents sont conservés localement sur cet appareil. Ils ne sont pas envoyés au serveur.' : 'Vos documents sont privés : chaque compte n’accède qu’à ses propres documents, et cette autorisation est contrôlée par le serveur.' }),
-      el('p', { text: 'Chaque modification est d’abord enregistrée sur cet appareil, puis synchronisée automatiquement. Hors ligne, vous continuez à écrire : l’envoi reprend au retour de la connexion.' })
+      el('p', { text: state.user?.guest ? 'Les documents du mode invité restent sur cet appareil. Pour les retrouver sur plusieurs appareils, créez un compte et connectez-vous.' : 'Chaque modification est d’abord enregistrée sur cet appareil, puis synchronisée automatiquement. Hors ligne, vous continuez à écrire : l’envoi reprend au retour de la connexion.' })
     )
   );
   const view = el('div', { class: 'view docs-view' }, topbar, banner, main);
