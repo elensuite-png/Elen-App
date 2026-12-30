@@ -31,7 +31,7 @@ export function apiBase() {
   return API_BASE;
 }
 
-export async function apiFetch(path, { method = 'GET', body, timeout = 20000, headers = {} } = {}) {
+export async function apiFetch(path, { method = 'GET', body, timeout = 90000, headers = {} } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   const finalHeaders = { Accept: 'application/json', ...headers };
@@ -78,7 +78,7 @@ export const api = {
   listDocuments: () => apiFetch('/documents'),
   createDocument: (doc) => apiFetch('/documents', { method: 'POST', body: doc }),
   getDocument: (id) => apiFetch(`/documents/${id}`),
-  updateDocument: (id, doc) => apiFetch(`/documents/${id}`, { method: 'PUT', body: doc, timeout: 30000 }),
+  updateDocument: (id, doc) => apiFetch(`/documents/${id}`, { method: 'PUT', body: doc, timeout: 90000 }),
   deleteDocument: (id) => apiFetch(`/documents/${id}`, { method: 'DELETE' }),
   listVersions: (id) => apiFetch(`/documents/${id}/versions`),
   getVersion: (id, version) => apiFetch(`/documents/${id}/versions/${version}`),
